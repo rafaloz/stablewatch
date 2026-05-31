@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stablewatch — is your stablecoin OK?</title>
+<meta name="description" content="At-a-glance view of USD stablecoin peg health and supply flows. Free, updated continuously.">
+<link rel="preconnect" href="https://rsms.me/">
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<style>
+  :root {
+    --bg: #0a0d12;
+    --panel: #11161e;
+    --panel-2: #161c25;
+    --panel-3: #1c232d;
+    --border: #232b36;
+    --border-soft: #1d242e;
+    --text: #f1f4f9;
+    --muted: #8a93a0;
+    --soft: #c2c8d2;
+    --accent: #7cd0ff;
+    --accent-2: #a7dcff;
+    --green: #4ade80;
+    --green-bg: rgba(74,222,128,0.10);
+    --yellow: #facc15;
+    --yellow-bg: rgba(250,204,21,0.10);
+    --red: #f87171;
+    --red-bg: rgba(248,113,113,0.12);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  @supports (font-variation-settings: normal) { html { font-family: "Inter var", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif; } }
+  body { margin: 0; padding: 0; background:
+    radial-gradient(1200px 600px at 50% -200px, rgba(124,208,255,0.06) 0%, transparent 60%),
+    var(--bg);
+    color: var(--text); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01"; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: var(--accent-2); }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 22px 80px; }
+
+  /* Top bar */
+  .topbar { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
+  .brand { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; display: inline-flex; align-items: center; gap: 8px; }
+  .brand .dot { color: var(--accent); font-size: 12px; line-height: 1; transform: translateY(-1px); }
+  .updated { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+  /* Hero */
+  .hero { background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 26px 28px; }
+  .hero-state { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .state-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  .state-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+  .state-pill.calm   { background: var(--green-bg);  color: var(--green); }
+  .state-pill.watch  { background: var(--yellow-bg); color: var(--yellow); }
+  .state-pill.stress { background: var(--red-bg);    color: var(--red); }
+
+  .hero h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 6px; }
+  .hero .sub { color: var(--soft); margin: 0 0 22px; font-size: 15px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi { background: rgba(255,255,255,0.02); border: 1px solid var(--border-soft); border-radius: 12px;
+    padding: 14px 16px; transition: border-color 0.15s ease; }
+  .kpi:hover { border-color: var(--border); }
+  .kpi .label { color: var(--muted); font-size: 10.5px; letter-spacing: 0.08em;
+    text-transform: uppercase; margin-bottom: 6px; font-weight: 600; }
+  .kpi .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .kpi .value.pos { color: var(--green); }
+  .kpi .value.neg { color: var(--red); }
+  .kpi .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  @media (max-width: 720px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hero h1 { font-size: 22px; } }
+
+  /* Hero chart */
+  .hero-chart-wrap { margin-top: 24px; border-top: 1px solid var(--border-soft); padding-top: 18px; }
+  .hero-chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 12px; flex-wrap: wrap; }
+  .hero-chart-head .title { font-size: 13px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; }
+  .hero-chart-head .meta { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .hero-chart-head .meta .delta.pos { color: var(--green); }
+  .hero-chart-head .meta .delta.neg { color: var(--red); }
+  .hero-chart-svg { width: 100%; display: block; }
+
+  /* Sections */
+  section { margin-top: 38px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
+  .section-head h2 { font-size: 12.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 600; }
+  .section-head .hint { color: var(--muted); font-size: 12px; }
+
+  /* Signal cards */
+  .signals { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+  .signal { border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 120%); position: relative; overflow: hidden;
+    transition: transform 0.15s ease, border-color 0.15s ease; }
+  .signal:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.10); }
+  .signal::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+  .signal.alert::before { background: var(--red); }
+  .signal.warn::before  { background: var(--yellow); }
+  .signal.info::before  { background: var(--accent); }
+  .signal .badge { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px; }
+  .signal.alert .badge { background: var(--red-bg); color: var(--red); }
+  .signal.warn .badge  { background: var(--yellow-bg); color: var(--yellow); }
+  .signal.info .badge  { background: rgba(124,208,255,0.12); color: var(--accent); }
+  .signal h3 { margin: 2px 0 6px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .signal h3 .sym { color: var(--muted); font-weight: 500; margin-left: 6px; font-size: 12.5px; letter-spacing: 0.04em; }
+  .signal p { margin: 0; color: var(--soft); font-size: 14px; }
+  .signal p + p { margin-top: 4px; color: var(--muted); font-size: 13px; }
+  .no-signals { color: var(--muted); padding: 28px; border: 1px dashed var(--border); border-radius: 12px; text-align: center; }
+
+  /* Peg list */
+  .peg-list, .supply-list { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 16px; }
+  .peg-row { display: grid; grid-template-columns: 64px 110px 1fr 92px 70px; gap: 14px; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border-soft); font-variant-numeric: tabular-nums; }
+  .peg-row:last-child { border-bottom: none; }
+  .peg-sym { font-weight: 700; }
+  .peg-name { color: var(--muted); font-size: 12px; }
+  .peg-spark { height: 24px; display: flex; align-items: center; }
+  .peg-spark svg { width: 100%; height: 24px; }
+  .peg-track { position: relative; height: 8px; background: rgba(255,255,255,0.04); border-radius: 4px; overflow: hidden; }
+  .peg-track .center { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,0.18); }
+  .peg-fill { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+  .peg-fill.pos { background: var(--green); }
+  .peg-fill.neg { background: var(--red); }
+  .peg-fill.flat { background: var(--soft); }
+  .peg-price { text-align: right; font-weight: 600; }
+  .peg-mcap { text-align: right; color: var(--muted); font-size: 12px; }
+  @media (max-width: 720px) {
+    .peg-row { grid-template-columns: 56px 1fr 80px; }
+    .peg-spark, .peg-mcap { display: none; }
+  }
+
+  /* Supply */
+  .supply-row { display: grid; grid-template-columns: 64px 1fr 130px 110px; gap: 14px; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border-soft); font-variant-numeric: tabular-nums; }
+  .supply-row:last-child { border-bottom: none; }
+  .supply-sym { font-weight: 700; }
+  .supply-name { color: var(--muted); font-size: 12px; }
+  .supply-track { position: relative; height: 8px; background: rgba(255,255,255,0.04); border-radius: 4px; overflow: hidden; }
+  .supply-track .center { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,0.18); }
+  .supply-fill { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+  .supply-fill.pos { background: var(--green); right: auto; left: 50%; }
+  .supply-fill.neg { background: var(--red); right: 50%; left: auto; }
+  .supply-pct { text-align: right; font-weight: 600; }
+  .supply-pct.pos { color: var(--green); }
+  .supply-pct.neg { color: var(--red); }
+  .supply-abs { text-align: right; color: var(--muted); font-size: 12px; }
+  @media (max-width: 640px) {
+    .supply-row { grid-template-columns: 56px 1fr 90px; }
+    .supply-abs { display: none; }
+  }
+
+  /* Methodology */
+  details.method { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
+  details.method summary { cursor: pointer; color: var(--soft); font-size: 14px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.method summary::after { content: "▾"; color: var(--muted); transition: transform 0.15s ease; }
+  details.method[open] summary::after { transform: rotate(180deg); }
+  details.method[open] summary { margin-bottom: 10px; }
+  details.method p { margin: 8px 0; color: var(--muted); font-size: 13px; }
+
+  footer { margin-top: 44px; color: var(--muted); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand"><span class="dot">●</span> stablewatch</div>
+    <div class="updated">updated {{ generated_at }} UTC</div>
+  </div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-state">
+      <span class="state-pill {{ market_state.level }}">{{ market_state.label }}</span>
+    </div>
+    <h1>{{ market_state.headline }}</h1>
+    <p class="sub">{{ market_state.sub }}</p>
+
+    <div class="kpis">
+      <div class="kpi">
+        <div class="label">USD stables tracked</div>
+        <div class="value">${{ "%.1f"|format(total_mcap_b) }}B</div>
+        <div class="sub">{{ universe_count }} coins</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Off peg now</div>
+        <div class="value">{{ off_peg_count }}</div>
+        <div class="sub">&ge;{{ peg_warn }} bps from $1</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Material supply moves</div>
+        <div class="value">{{ supply_move_count }}</div>
+        <div class="sub">&ge;{{ supply_warn }}% in 24h</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Net mint/burn (24h)</div>
+        <div class="value {% if net_supply_b > 0 %}pos{% elif net_supply_b < 0 %}neg{% endif %}">{{ "%+.2f"|format(net_supply_b) }}B</div>
+        <div class="sub">across tracked universe</div>
+      </div>
+    </div>
+
+    {% if hero_chart_svg %}
+    <div class="hero-chart-wrap">
+      <div class="hero-chart-head">
+        <span class="title">Total USD stablecoin mcap · last {{ hero_chart.n_days }} days</span>
+        <span class="meta">
+          ${{ "%.1f"|format(hero_chart.latest) }}B today
+          · <span class="delta {% if hero_chart.change_b > 0 %}pos{% elif hero_chart.change_b < 0 %}neg{% endif %}">{{ "%+.1f"|format(hero_chart.change_b) }}B ({{ "%+.1f"|format(hero_chart.change_pct) }}%)</span>
+          since {{ hero_chart.from_label }}
+        </span>
+      </div>
+      <div class="hero-chart-svg">{{ hero_chart_svg }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Today's signals -->
+  <section>
+    <div class="section-head">
+      <h2>What's happening right now</h2>
+      <span class="hint">{{ alerts|length }} signal{{ '' if alerts|length == 1 else 's' }}</span>
+    </div>
+    {% if alerts %}
+    <div class="signals">
+      {% for s in signal_cards %}
+      <div class="signal {{ s.severity }}">
+        <span class="badge">{{ s.badge }}</span>
+        <h3>{{ s.title }} <span class="sym">{{ s.symbol }}</span></h3>
+        <p>{{ s.line1 }}</p>
+        {% if s.line2 %}<p>{{ s.line2 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-signals">Market is quiet — nothing above the alert thresholds right now.</div>
+    {% endif %}
+  </section>
+
+  <!-- Peg deviation -->
+  <section>
+    <div class="section-head">
+      <h2>Peg status — top {{ peg_view|length }}</h2>
+      <span class="hint">Sparkline = last 30d price · bar = current deviation from $1</span>
+    </div>
+    <div class="peg-list">
+      {% for p in peg_view %}
+      <div class="peg-row">
+        <div>
+          <div class="peg-sym">{{ p.symbol }}</div>
+          <div class="peg-name">{{ p.name }}</div>
+        </div>
+        <div class="peg-spark">{{ p.sparkline }}</div>
+        <div class="peg-track">
+          <div class="center"></div>
+          <div class="peg-fill {{ p.direction }}" style="left: {{ p.bar_left }}%; width: {{ p.bar_width }}%;"></div>
+        </div>
+        <div class="peg-price">${{ "%.4f"|format(p.price) }}</div>
+        <div class="peg-mcap">${{ "%.1f"|format(p.mcap_b) }}B</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Supply moves -->
+  <section>
+    <div class="section-head">
+      <h2>Biggest 24h supply moves</h2>
+      <span class="hint">Mints (green) vs burns (red)</span>
+    </div>
+    <div class="supply-list">
+      {% for s in supply_view %}
+      <div class="supply-row">
+        <div>
+          <div class="supply-sym">{{ s.symbol }}</div>
+          <div class="supply-name">{{ s.name }}</div>
+        </div>
+        <div class="supply-track">
+          <div class="center"></div>
+          <div class="supply-fill {{ s.direction }}" style="width: {{ s.bar_width }}%;"></div>
+        </div>
+        <div class="supply-pct {{ s.direction }}">{{ "%+.2f"|format(s.pct) }}%</div>
+        <div class="supply-abs">{{ s.abs_fmt }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Methodology -->
+  <section>
+    <details class="method">
+      <summary>How to read this &amp; what's excluded</summary>
+      <p><strong>Peg deviation</strong> = how far a coin trades from $1. We warn at {{ peg_warn }} bps (0.{{ "%02d"|format(peg_warn) }}%) and alert at {{ peg_alert }} bps. Real stablecoins almost always sit within ±10 bps; sustained drift = stress.</p>
+      <p><strong>Supply changes</strong> = 24h mint/burn from DeFiLlama. We warn at {{ supply_warn }}% and alert at {{ supply_alert }}%. Coins under $50M circulating are ignored.</p>
+      <p><strong>Excluded from peg checks ({{ skipped|length }}):</strong> yield-bearing / RWA tokens whose price legitimately drifts above $1 (USYC, USDY, TBILL, BUIDL…), or tokens where DeFiLlama returned no/zero price. Supply alerts still apply to them.</p>
+      <p>Source: <a href="https://defillama.com/stablecoins">DeFiLlama Stablecoins API</a>. Not financial advice.</p>
+    </details>
+  </section>
+
+  <footer>
+    stablewatch — free stablecoin peg &amp; supply monitor
+  </footer>
+</div>
+</body>
+</html>
